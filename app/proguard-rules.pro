@@ -1,0 +1,4 @@
+-keep class com.netlens.scanner.core.model.** { *; }
+-keep class com.netlens.scanner.core.database.** { *; }
+-dontwarn org.xbill.DNS.**
+-dontwarn rikka.shizuku.**
