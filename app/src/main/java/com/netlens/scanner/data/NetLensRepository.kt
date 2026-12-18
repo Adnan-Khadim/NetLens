@@ -36,6 +36,7 @@ class NetLensRepository @Inject constructor(
     private val speedTestDao: SpeedTestDao,
     private val networkEventDao: NetworkEventDao,
     private val healthCheckDao: HealthCheckDao,
+    private val captureDao: CaptureDao,
     private val settingsDataStore: SettingsDataStore
 ) {
     private val _scanProgress = MutableStateFlow(ScanProgress())
@@ -143,6 +144,53 @@ class NetLensRepository @Inject constructor(
         speedTestDao.clearAll()
         networkEventDao.clearAll()
         healthCheckDao.clearAll()
+        captureDao.clearAllFlows()
+        captureDao.clearAllSessions()
+    }
+
+    suspend fun upsertPassiveHost(
+        ip: String,
+        mac: String?,
+        hostname: String?,
+        source: String
+    ) {
+        if (ip.isBlank() || ip == "0.0.0.0") return
+        val net = networkInfoProvider.getCurrentNetworkContext()
+        if (net.cidr.startsWith("0.0.0.0")) return
+        val now = System.currentTimeMillis()
+        val networkId = ensureNetwork(net, net.cidr, now)
+        val existing = deviceDao.findByIp(networkId, ip)
+        val resolvedVendor = ouiRepository.lookupVendor(mac)
+
+        if (existing == null) {
+            val category = if (ip == net.gatewayIp) DeviceCategory.ROUTER else DeviceCategory.UNKNOWN
+            deviceDao.upsert(
+                DeviceEntity(
+                    networkId = networkId,
+                    ipAddress = ip,
+                    macAddress = mac,
+                    hostname = hostname?.takeIf { it.isNotBlank() },
+                    vendor = resolvedVendor,
+                    deviceType = category.name,
+                    fingerprintEvidenceJson = Json.encodeToString(listOf("Discovery: $source")),
+                    firstSeenAt = now,
+                    lastSeenAt = now,
+                    isOnline = true,
+                    isNew = true
+                )
+            )
+        } else {
+            // Never overwrite user-set customName, trustLevel, notes, or roomLabel
+            deviceDao.upsert(
+                existing.copy(
+                    macAddress = existing.macAddress ?: mac,
+                    hostname = existing.hostname ?: hostname?.takeIf { it.isNotBlank() },
+                    vendor = existing.vendor ?: resolvedVendor,
+                    lastSeenAt = now,
+                    isOnline = true
+                )
+            )
+        }
     }
 
     /**

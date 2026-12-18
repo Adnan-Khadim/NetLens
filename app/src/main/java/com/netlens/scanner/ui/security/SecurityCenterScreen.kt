@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +20,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.netlens.scanner.core.capture.model.CapturedFlow
+import com.netlens.scanner.core.model.SecurityAuditItem
 import com.netlens.scanner.core.model.TrustLevel
+import com.netlens.scanner.ui.capture.SaveAnalysisDialog
 import com.netlens.scanner.ui.components.FlatCard
 import com.netlens.scanner.ui.components.HostListRow
 import com.netlens.scanner.ui.dashboard.DashboardViewModel
@@ -28,16 +32,22 @@ import com.netlens.scanner.ui.theme.LocalNetLensPalette
 @Composable
 fun SecurityCenterScreen(
     viewModel: DashboardViewModel,
+    passiveFlows: List<CapturedFlow> = emptyList(),
+    onSaveAnalysis: (title: String, notes: String, ssid: String, findings: List<SecurityAuditItem>) -> Unit = { _, _, _, _ -> },
     onOpenDevice: (Long) -> Unit,
     onBack: () -> Unit
 ) {
     val palette = LocalNetLensPalette.current
+    val net by viewModel.networkContext.collectAsStateWithLifecycle()
     val devices by viewModel.devices.collectAsStateWithLifecycle()
-    val findings = remember(devices) { viewModel.auditNetwork(devices) }
+    val passiveFindings = remember(passiveFlows) { viewModel.auditPassiveFlows(passiveFlows) }
+    val findings = remember(devices, passiveFindings) { viewModel.auditNetwork(devices) + passiveFindings }
     val iotDevices = remember(devices) { viewModel.filterIotDevices(devices) }
     val rogueDevices = remember(devices) { viewModel.filterRogueCandidates(devices) }
 
     var activeTab by remember { mutableStateOf("Exposure") }
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var savedBanner by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -53,7 +63,21 @@ fun SecurityCenterScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = palette.textPrimary)
             }
-            Text("Security Center", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            Text("Security Center", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showSaveDialog = true }) {
+                Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.sageAccent)
+                Spacer(Modifier.width(4.dp))
+                Text("Save", fontSize = 12.sp, color = palette.sageAccent)
+            }
+        }
+
+        if (savedBanner) {
+            Text(
+                text = "Security audit saved to Tools -> Saved Analyses.",
+                fontSize = 11.sp,
+                color = palette.sageAccent,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
         }
 
         // Summary Strip
@@ -95,7 +119,7 @@ fun SecurityCenterScreen(
                         item { EmptySecurityCard("No risky open ports or exposure observations detected in the latest scan.") }
                     } else {
                         items(exposureItems) { item ->
-                            FindingCard(item = item, onInspect = { onOpenDevice(item.deviceId) })
+                            FindingCard(item = item, onInspect = { if (item.deviceId > 0L) onOpenDevice(item.deviceId) })
                         }
                     }
                 }
@@ -151,6 +175,17 @@ fun SecurityCenterScreen(
                 }
             }
         }
+    }
+
+    if (showSaveDialog) {
+        SaveAnalysisDialog(
+            defaultTitle = "Security Audit • ${net.ssid}",
+            onDismiss = { showSaveDialog = false },
+            onConfirm = { title, notes ->
+                onSaveAnalysis(title, notes, net.ssid, findings)
+                savedBanner = true
+            }
+        )
     }
 }
 

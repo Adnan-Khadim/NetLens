@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.netlens.scanner.core.model.DeviceCategory
 import com.netlens.scanner.core.model.DiscoveredDevice
 import com.netlens.scanner.core.model.NetworkContext
+import com.netlens.scanner.ui.capture.formatByteCount
 import com.netlens.scanner.ui.components.FlatCard
 import com.netlens.scanner.ui.components.HostListRow
 import com.netlens.scanner.ui.components.PortChip
@@ -74,6 +75,7 @@ private data class DeviceHitBox(
 @Composable
 fun TopologyScreen(
     viewModel: DashboardViewModel,
+    activeTalkerBytes: Map<String, Long> = emptyMap(),
     onOpenDevice: (Long) -> Unit
 ) {
     val palette = LocalNetLensPalette.current
@@ -316,6 +318,7 @@ fun TopologyScreen(
                     .fillMaxWidth(),
                 net = net,
                 devices = filteredDevices,
+                activeTalkerBytes = activeTalkerBytes,
                 useClusteredMap = useClusteredMap,
                 focusedCluster = focusedCluster,
                 selectedDevice = selectedDevice,
@@ -343,6 +346,7 @@ fun TopologyScreen(
                     .fillMaxWidth(),
                 net = net,
                 devices = filteredDevices,
+                activeTalkerBytes = activeTalkerBytes,
                 palette = palette,
                 onOpenDevice = onOpenDevice
             )
@@ -434,6 +438,7 @@ private fun TopologyMapCanvas(
     modifier: Modifier,
     net: NetworkContext,
     devices: List<DiscoveredDevice>,
+    activeTalkerBytes: Map<String, Long>,
     useClusteredMap: Boolean,
     focusedCluster: DeviceCategory?,
     selectedDevice: DiscoveredDevice?,
@@ -591,18 +596,25 @@ private fun TopologyMapCanvas(
                     )
 
                     val isSelected = selectedDevice?.id == device.id
+                    val talkerBytes = activeTalkerBytes[device.ipAddress] ?: 0L
+                    val isActiveTalker = talkerBytes > 0L
                     val borderColor = when {
                         isSelected -> palette.sageAccent
                         device.hasRisks -> palette.riskChipText
+                        isActiveTalker -> palette.sageAccent
                         device.isOnline -> palette.ochreAccent.copy(alpha = 0.8f)
                         else -> palette.borderHairline
                     }
 
                     drawLine(
-                        color = if (device.hasRisks) palette.riskChipText.copy(alpha = 0.5f) else palette.borderHairline,
+                        color = when {
+                            device.hasRisks -> palette.riskChipText.copy(alpha = 0.5f)
+                            isActiveTalker -> palette.sageAccent.copy(alpha = 0.65f)
+                            else -> palette.borderHairline
+                        },
                         start = center,
                         end = pos,
-                        strokeWidth = if (isSelected) 3.5f else 2f,
+                        strokeWidth = if (isSelected || isActiveTalker) 3.2f else 2f,
                         pathEffect = dashEffect
                     )
 
@@ -616,7 +628,11 @@ private fun TopologyMapCanvas(
                             fontSize = (11f * scale.coerceIn(0.85f, 1.25f)).sp
                         )
                     )
-                    val nameLabel = device.displayName.take(12)
+                    val nameLabel = if (isActiveTalker) {
+                        "${device.displayName.take(8)} • ${formatByteCount(talkerBytes)}"
+                    } else {
+                        device.displayName.take(12)
+                    }
                     val nameLayout = textMeasurer.measure(
                         text = nameLabel,
                         style = TextStyle(
@@ -771,6 +787,7 @@ private fun TopologyTreeView(
     modifier: Modifier,
     net: NetworkContext,
     devices: List<DiscoveredDevice>,
+    activeTalkerBytes: Map<String, Long>,
     palette: NetLensPalette,
     onOpenDevice: (Long) -> Unit
 ) {
@@ -889,7 +906,7 @@ private fun TopologyTreeView(
                 if (isExpanded) {
                     HorizontalDivider(thickness = 1.dp, color = palette.borderHairline)
                     groupDevices.forEachIndexed { idx, device ->
-                        Row(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
                                     .padding(start = 22.dp, top = 8.dp, bottom = 8.dp)
@@ -899,6 +916,22 @@ private fun TopologyTreeView(
                             )
                             Box(modifier = Modifier.weight(1f)) {
                                 HostListRow(device = device, onClick = { onOpenDevice(device.id) })
+                            }
+                            val talkerBytes = activeTalkerBytes[device.ipAddress] ?: 0L
+                            if (talkerBytes > 0L) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = palette.sageContainer,
+                                    modifier = Modifier.padding(end = 12.dp)
+                                ) {
+                                    Text(
+                                        text = formatByteCount(talkerBytes),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        color = palette.sageAccent,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                         if (idx < groupDevices.lastIndex) {

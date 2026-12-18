@@ -8,12 +8,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import com.netlens.scanner.core.capture.model.CaptureState
+import com.netlens.scanner.ui.capture.CaptureScreen
+import com.netlens.scanner.ui.capture.CaptureViewModel
+import com.netlens.scanner.ui.capture.PcapViewerScreen
+import com.netlens.scanner.ui.capture.SavedAnalysesScreen
 import com.netlens.scanner.ui.dashboard.DashboardScreen
 import com.netlens.scanner.ui.dashboard.DashboardViewModel
 import com.netlens.scanner.ui.devices.DeviceDetailScreen
@@ -34,6 +40,7 @@ private data class TopTab(val route: String, val label: String, val icon: ImageV
 private val BottomTabs = listOf(
     TopTab("dashboard", "Dashboard", Icons.Outlined.GridView),
     TopTab("devices", "Devices", Icons.Outlined.Devices),
+    TopTab("capture", "Capture", Icons.Outlined.GraphicEq),
     TopTab("topology", "Topology", Icons.Outlined.Hub),
     TopTab("tools", "Tools", Icons.Outlined.Build)
 )
@@ -41,14 +48,20 @@ private val BottomTabs = listOf(
 @Composable
 fun NetLensRoot(
     dashboardViewModel: DashboardViewModel = hiltViewModel(),
+    captureViewModel: CaptureViewModel = hiltViewModel(),
     toolsViewModel: ToolsViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
     val navController = rememberNavController()
     val palette = LocalNetLensPalette.current
+    val context = LocalContext.current
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showBottomBar = BottomTabs.any { it.route == currentRoute }
+
+    val captureUi by captureViewModel.uiState.collectAsStateWithLifecycle()
+    val activeTalkerBytes by captureViewModel.activeTalkerBytes.collectAsStateWithLifecycle()
+    val passiveFlows by captureViewModel.passiveFlows.collectAsStateWithLifecycle()
 
     Scaffold(
         containerColor = palette.background,
@@ -94,6 +107,22 @@ fun NetLensRoot(
             composable("dashboard") {
                 DashboardScreen(
                     viewModel = dashboardViewModel,
+                    captureSnapshot = captureUi.snapshot,
+                    onStartOrToggleCapture = {
+                        val st = captureUi.snapshot.state
+                        if (st == CaptureState.RUNNING || st == CaptureState.PAUSED) {
+                            captureViewModel.togglePauseResume(context.applicationContext)
+                        } else {
+                            captureViewModel.startSelectedCapture(context.applicationContext)
+                        }
+                    },
+                    onOpenCaptureTab = {
+                        navController.navigate("capture") {
+                            popUpTo("dashboard") { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onOpenSettings = { navController.navigate("settings") },
                     onOpenDevice = { id -> navController.navigate("device/$id") },
                     onSeeAllDevices = { navController.navigate("devices") },
@@ -112,6 +141,10 @@ fun NetLensRoot(
             composable("security") {
                 SecurityCenterScreen(
                     viewModel = dashboardViewModel,
+                    passiveFlows = passiveFlows,
+                    onSaveAnalysis = { title, notes, ssid, findings ->
+                        captureViewModel.saveSecurityAuditAnalysis(title, notes, ssid, findings)
+                    },
                     onOpenDevice = { id -> navController.navigate("device/$id") },
                     onBack = { navController.popBackStack() }
                 )
@@ -145,15 +178,44 @@ fun NetLensRoot(
                         toolsViewModel.sendWol(mac, "255.255.255.255")
                         navController.navigate("tool_wol")
                     },
+                    onCaptureHost = { ip ->
+                        captureViewModel.applyHostFilter(ip)
+                        navController.navigate("capture") {
+                            popUpTo("dashboard") { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onBack = { navController.popBackStack() }
                 )
             }
             composable("diff") {
                 ScanDiffScreen(viewModel = dashboardViewModel, onBack = { navController.popBackStack() })
             }
+            composable("capture") {
+                CaptureScreen(
+                    viewModel = captureViewModel,
+                    onPortScan = { ip ->
+                        toolsViewModel.prefillTcpTarget(ip)
+                        navController.navigate("tool_tcp")
+                    },
+                    onPing = { ip ->
+                        toolsViewModel.startPing(ip)
+                        navController.navigate("tool_ping")
+                    },
+                    onWhois = { ip ->
+                        toolsViewModel.prefillAndRunWhois(ip)
+                        navController.navigate("tool_dns")
+                    },
+                    onOpenSavedAnalyses = {
+                        navController.navigate("tool_saved_analyses")
+                    }
+                )
+            }
             composable("topology") {
                 TopologyScreen(
                     viewModel = dashboardViewModel,
+                    activeTalkerBytes = activeTalkerBytes,
                     onOpenDevice = { id -> navController.navigate("device/$id") }
                 )
             }
@@ -162,6 +224,31 @@ fun NetLensRoot(
                 ToolsGridScreen(
                     networkName = net.ssid,
                     onOpenTool = { route -> navController.navigate(route) }
+                )
+            }
+            composable("tool_pcap_viewer") {
+                PcapViewerScreen(
+                    viewModel = captureViewModel,
+                    onPortScan = { ip ->
+                        toolsViewModel.prefillTcpTarget(ip)
+                        navController.navigate("tool_tcp")
+                    },
+                    onPing = { ip ->
+                        toolsViewModel.startPing(ip)
+                        navController.navigate("tool_ping")
+                    },
+                    onWhois = { ip ->
+                        toolsViewModel.prefillAndRunWhois(ip)
+                        navController.navigate("tool_dns")
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable("tool_saved_analyses") {
+                SavedAnalysesScreen(
+                    viewModel = captureViewModel,
+                    onOpenPcapViewer = { navController.navigate("tool_pcap_viewer") },
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable("tool_speedtest") { SpeedTestScreen(toolsViewModel) { navController.popBackStack() } }

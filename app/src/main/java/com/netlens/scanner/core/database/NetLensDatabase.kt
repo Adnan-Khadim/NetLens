@@ -13,9 +13,12 @@ import androidx.room.RoomDatabase
         WolTargetEntity::class,
         SpeedTestResultEntity::class,
         NetworkEventEntity::class,
-        HealthCheckEntity::class
+        HealthCheckEntity::class,
+        CaptureSessionEntity::class,
+        CapturedFlowEntity::class,
+        SavedAnalysisEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class NetLensDatabase : RoomDatabase() {
@@ -28,4 +31,5 @@ abstract class NetLensDatabase : RoomDatabase() {
     abstract fun speedTestDao(): SpeedTestDao
     abstract fun networkEventDao(): NetworkEventDao
     abstract fun healthCheckDao(): HealthCheckDao
+    abstract fun captureDao(): CaptureDao
 }

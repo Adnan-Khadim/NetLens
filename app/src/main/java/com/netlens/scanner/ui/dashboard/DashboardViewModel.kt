@@ -142,6 +142,9 @@ class DashboardViewModel @Inject constructor(
     fun auditNetwork(devices: List<DiscoveredDevice>): List<SecurityAuditItem> =
         securityCenterEngine.auditNetwork(devices)
 
+    fun auditPassiveFlows(flows: List<com.netlens.scanner.core.capture.model.CapturedFlow>): List<SecurityAuditItem> =
+        securityCenterEngine.auditPassiveFlows(flows)
+
     fun filterIotDevices(devices: List<DiscoveredDevice>): List<DiscoveredDevice> =
         securityCenterEngine.filterIotDevices(devices)
 

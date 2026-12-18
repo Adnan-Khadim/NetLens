@@ -142,6 +142,7 @@ fun DeviceDetailScreen(
     viewModel: DashboardViewModel,
     onPingHost: (String) -> Unit,
     onSendWol: (String) -> Unit,
+    onCaptureHost: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     val palette = LocalNetLensPalette.current
@@ -218,7 +219,10 @@ fun DeviceDetailScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { onPingHost(d.ipAddress) }, modifier = Modifier.weight(1f)) {
-                        Text("Ping Host", fontSize = 12.sp)
+                        Text("Ping", fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = { onCaptureHost(d.ipAddress) }, modifier = Modifier.weight(1f)) {
+                        Text("Capture Host", fontSize = 12.sp, color = palette.sageAccent)
                     }
                     if (!d.macAddress.isNullOrBlank()) {
                         OutlinedButton(onClick = { onSendWol(d.macAddress) }, modifier = Modifier.weight(1f)) {

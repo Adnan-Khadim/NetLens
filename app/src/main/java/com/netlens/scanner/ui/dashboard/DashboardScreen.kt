@@ -1,9 +1,15 @@
 package com.netlens.scanner.ui.dashboard
 
+import android.app.Activity
+import android.net.VpnService
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -22,7 +28,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.netlens.scanner.core.capture.model.CaptureSnapshot
+import com.netlens.scanner.core.capture.model.CaptureState
 import com.netlens.scanner.core.model.QuickScanType
+import com.netlens.scanner.ui.capture.formatBytesPerSec
 import com.netlens.scanner.ui.components.FlatCard
 import com.netlens.scanner.ui.components.HostListRow
 import com.netlens.scanner.ui.components.PrivilegePill
@@ -32,6 +41,9 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
+    captureSnapshot: CaptureSnapshot = CaptureSnapshot(),
+    onStartOrToggleCapture: () -> Unit = {},
+    onOpenCaptureTab: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenDevice: (Long) -> Unit,
     onSeeAllDevices: () -> Unit,
@@ -40,6 +52,7 @@ fun DashboardScreen(
     onOpenProfiles: () -> Unit
 ) {
     val palette = LocalNetLensPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val net by viewModel.networkContext.collectAsStateWithLifecycle()
     val privilege by viewModel.privilegeMode.collectAsStateWithLifecycle()
     val devices by viewModel.devices.collectAsStateWithLifecycle()
@@ -47,6 +60,14 @@ fun DashboardScreen(
     val latestHealth by viewModel.latestHealthCheck.collectAsStateWithLifecycle()
     val networks by viewModel.networks.collectAsStateWithLifecycle()
     var telemetryExpanded by remember { mutableStateOf(false) }
+
+    val vpnPrepareLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            onStartOrToggleCapture()
+        }
+    }
 
     val riskCount = remember(devices) { devices.sumOf { d -> d.ports.count { it.isRisky } } }
 
@@ -315,6 +336,89 @@ fun DashboardScreen(
                             fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             color = palette.textSecondary
+                        )
+                    }
+                }
+            }
+        }
+
+        // Compact Live Capture Status Bar
+        item {
+            val capLive = captureSnapshot.state == CaptureState.RUNNING
+            val capPaused = captureSnapshot.state == CaptureState.PAUSED
+            val capActive = capLive || capPaused
+            FlatCard(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onOpenCaptureTab
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    capLive -> palette.statusOnlineDot
+                                    capPaused -> palette.riskChipText
+                                    else -> palette.textSecondary
+                                }
+                            )
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (capLive) palette.sageContainer else palette.background,
+                        border = BorderStroke(1.dp, palette.borderHairline)
+                    ) {
+                        Text(
+                            text = when {
+                                capLive -> "${captureSnapshot.mode.label} • LIVE"
+                                capPaused -> "PAUSED"
+                                else -> "CAPTURE"
+                            },
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textPrimary,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = if (capActive) {
+                            "${captureSnapshot.stats.packetsPerSecond} pkt/s • ${formatBytesPerSec(captureSnapshot.stats.bytesPerSecond)}"
+                        } else {
+                            "Inspect live packets & PCAP"
+                        },
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = if (capActive) palette.ochreAccent else palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = {
+                            if (!capActive) {
+                                val prep = VpnService.prepare(context)
+                                if (prep != null) vpnPrepareLauncher.launch(prep) else onStartOrToggleCapture()
+                            } else {
+                                onStartOrToggleCapture()
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                capLive -> "Pause"
+                                capPaused -> "Resume"
+                                else -> "Start"
+                            },
+                            fontSize = 12.sp,
+                            color = palette.sageAccent
                         )
                     }
                 }

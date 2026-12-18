@@ -33,6 +33,8 @@ data class ToolMenuItem(val route: String, val title: String, val subtitle: Stri
 val AllToolItems = listOf(
     ToolMenuItem("health", "Internet Health", "Score & diagnostics", Icons.Outlined.HealthAndSafety),
     ToolMenuItem("security", "Security Center", "Audit, IoT & rogue", Icons.Outlined.Security),
+    ToolMenuItem("tool_pcap_viewer", "PCAP File Viewer", "Dissect offline .pcap", Icons.Outlined.FolderOpen),
+    ToolMenuItem("tool_saved_analyses", "Saved Analyses", "Capture & audit reports", Icons.Outlined.Bookmarks),
     ToolMenuItem("tool_speedtest", "Speed Test", "WAN & LAN iperf3", Icons.Outlined.Speed),
     ToolMenuItem("tool_nmap", "Nmap Runner", "Presets & raw CLI", Icons.Outlined.Terminal),
     ToolMenuItem("tool_ping", "Ping Monitor", "Latency & jitter", Icons.Outlined.NetworkPing),
@@ -313,7 +315,8 @@ fun TracerouteToolScreen(viewModel: ToolsViewModel, onBack: () -> Unit) {
 @Composable
 fun DnsWhoisToolScreen(viewModel: ToolsViewModel, onBack: () -> Unit) {
     val palette = LocalNetLensPalette.current
-    var domain by remember { mutableStateOf("example.com") }
+    val prefill by viewModel.dnsWhoisTargetPrefill.collectAsStateWithLifecycle()
+    var domain by remember(prefill) { mutableStateOf(prefill) }
     var recordType by remember { mutableStateOf("A") }
     val records by viewModel.dnsResults.collectAsStateWithLifecycle()
     val whois by viewModel.whoisResult.collectAsStateWithLifecycle()
@@ -628,7 +631,8 @@ fun OuiLookupToolScreen(viewModel: ToolsViewModel, onBack: () -> Unit) {
 @Composable
 fun TcpTesterToolScreen(viewModel: ToolsViewModel, onBack: () -> Unit) {
     val palette = LocalNetLensPalette.current
-    var host by remember { mutableStateOf("1.1.1.1") }
+    val prefill by viewModel.tcpTargetPrefill.collectAsStateWithLifecycle()
+    var host by remember(prefill) { mutableStateOf(prefill) }
     var portStr by remember { mutableStateOf("443") }
     val result by viewModel.tcpTestResult.collectAsStateWithLifecycle()
     val testing by viewModel.tcpTesting.collectAsStateWithLifecycle()

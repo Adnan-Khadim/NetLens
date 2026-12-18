@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.netlens.scanner.core.capture.model.Protocol
 import com.netlens.scanner.core.model.ThemeMode
 
 @Immutable
@@ -134,5 +135,41 @@ fun NetLensTheme(
             typography = NetLensTypography,
             content = content
         )
+    }
+}
+
+/**
+ * Returns muted Flat Matte (background, text) colors for Wireshark protocol pills.
+ */
+fun protocolPillColors(
+    protocol: Protocol,
+    isDark: Boolean,
+    isError: Boolean = false
+): Pair<Color, Color> {
+    if (isError) {
+        return if (isDark) Color(0xFF3A1F24) to Color(0xFFFCA5A5)
+        else Color(0xFFFDE8EA) to Color(0xFFB91C1C)
+    }
+    return when (protocol) {
+        Protocol.TLS, Protocol.QUIC -> if (isDark) Color(0xFF2B243B) to Color(0xFFC4B5FD)
+        else Color(0xFFEDE9FE) to Color(0xFF5B21B6)
+
+        Protocol.DNS, Protocol.MDNS -> if (isDark) Color(0xFF1B3327) to Color(0xFF6EE7B7)
+        else Color(0xFFD8EAE0) to Color(0xFF2F6B4B)
+
+        Protocol.TCP -> if (isDark) Color(0xFF1E293B) to Color(0xFF93C5FD)
+        else Color(0xFFE0ECFF) to Color(0xFF1E40AF)
+
+        Protocol.UDP, Protocol.SSDP, Protocol.DHCP -> if (isDark) Color(0xFF1A3134) to Color(0xFF67E8F9)
+        else Color(0xFFDDF4F6) to Color(0xFF0E7490)
+
+        Protocol.HTTP -> if (isDark) Color(0xFF3A2A1A) to Color(0xFFFCD34D)
+        else Color(0xFFF6E9D8) to Color(0xFFA86B32)
+
+        Protocol.ICMP, Protocol.ICMPV6, Protocol.ARP -> if (isDark) Color(0xFF262930) to Color(0xFFD1D5DB)
+        else Color(0xFFF1F2F4) to Color(0xFF3F3F46)
+
+        Protocol.UNKNOWN -> if (isDark) Color(0xFF23262D) to Color(0xFF9CA3AF)
+        else Color(0xFFF1F2F4) to Color(0xFF71717A)
     }
 }

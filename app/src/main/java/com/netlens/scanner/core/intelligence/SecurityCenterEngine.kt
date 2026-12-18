@@ -1,5 +1,6 @@
 package com.netlens.scanner.core.intelligence
 
+import com.netlens.scanner.core.capture.model.CapturedFlow
 import com.netlens.scanner.core.model.DeviceCategory
 import com.netlens.scanner.core.model.DiscoveredDevice
 import com.netlens.scanner.core.model.SecurityAuditItem
@@ -162,4 +163,53 @@ class SecurityCenterEngine @Inject constructor() {
 
     fun filterRogueCandidates(devices: List<DiscoveredDevice>): List<DiscoveredDevice> =
         devices.filter { it.trustLevel == TrustLevel.UNKNOWN && it.isOnline }
+
+    fun auditPassiveFlows(flows: List<CapturedFlow>): List<SecurityAuditItem> {
+        val findings = mutableListOf<SecurityAuditItem>()
+        val seenKeys = mutableSetOf<String>()
+
+        flows.forEach { flow ->
+            val targetHost = flow.dstHostOrSni?.takeIf { it.isNotBlank() } ?: flow.dstIp
+            if (flow.hasCleartextRisk) {
+                val key = "http:${flow.appName}:$targetHost"
+                if (seenKeys.add(key)) {
+                    findings.add(
+                        SecurityAuditItem(
+                            deviceId = 0L,
+                            deviceIp = flow.dstIp,
+                            deviceName = flow.appName,
+                            category = DeviceCategory.UNKNOWN,
+                            port = flow.dstPort,
+                            severity = "MEDIUM",
+                            title = "Cleartext HTTP Traffic (${flow.appName})",
+                            explanation = "Unencrypted HTTP traffic was observed to $targetHost:${flow.dstPort} during passive packet capture.",
+                            evidence = "Flow ${flow.srcIp}:${flow.srcPort} -> ${flow.dstIp}:${flow.dstPort} (${flow.packetCount} pkts)",
+                            confidence = "High",
+                            remediation = "Prefer HTTPS/TLS for all endpoints or restrict unencrypted LAN admin tools."
+                        )
+                    )
+                }
+            } else if (flow.hasPlainDnsRisk) {
+                val key = "dns:${flow.appName}:${flow.dstIp}"
+                if (seenKeys.add(key)) {
+                    findings.add(
+                        SecurityAuditItem(
+                            deviceId = 0L,
+                            deviceIp = flow.dstIp,
+                            deviceName = flow.appName,
+                            category = DeviceCategory.UNKNOWN,
+                            port = 53,
+                            severity = "INFO",
+                            title = "Unencrypted DNS Queries (${flow.appName})",
+                            explanation = "Plain UDP/53 DNS queries observed via ${flow.dstIp}${flow.dstHostOrSni?.let { " (e.g. $it)" }.orEmpty()}.",
+                            evidence = "Passive capture observed ${flow.packetCount} DNS packets to ${flow.dstIp}:53",
+                            confidence = "High",
+                            remediation = "Enable Private DNS (DNS-over-TLS) in Android Network Settings where supported."
+                        )
+                    )
+                }
+            }
+        }
+        return findings
+    }
 }

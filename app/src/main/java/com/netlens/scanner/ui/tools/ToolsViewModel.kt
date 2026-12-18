@@ -79,6 +79,8 @@ class ToolsViewModel @Inject constructor(
     val wifiSignalHistory = MutableStateFlow<List<Double>>(emptyList())
     val walkTestRunning = MutableStateFlow(false)
     val pingTargetPrefill = MutableStateFlow("1.1.1.1")
+    val tcpTargetPrefill = MutableStateFlow("1.1.1.1")
+    val dnsWhoisTargetPrefill = MutableStateFlow("example.com")
 
     private var activeToolJob: Job? = null
     private var walkTestJob: Job? = null
@@ -176,9 +178,19 @@ class ToolsViewModel @Inject constructor(
     }
 
     fun runWhois(query: String) {
+        dnsWhoisTargetPrefill.value = query
         viewModelScope.launch {
             whoisResult.value = diagnosticsEngine.whoisLookup(query)
         }
+    }
+
+    fun prefillTcpTarget(ip: String) {
+        tcpTargetPrefill.value = ip
+    }
+
+    fun prefillAndRunWhois(ip: String) {
+        dnsWhoisTargetPrefill.value = ip
+        runWhois(ip)
     }
 
     fun scanWifi() {

@@ -60,11 +60,80 @@ object AppModule {
         }
     }
 
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `capture_sessions` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `networkId` INTEGER NOT NULL,
+                    `mode` TEXT NOT NULL,
+                    `pcapFilePath` TEXT NOT NULL,
+                    `startedAt` INTEGER NOT NULL,
+                    `endedAt` INTEGER NOT NULL,
+                    `packetCount` INTEGER NOT NULL,
+                    `totalBytes` INTEGER NOT NULL,
+                    `filterUsed` TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `captured_flows` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `sessionId` INTEGER NOT NULL,
+                    `appPackage` TEXT,
+                    `srcIp` TEXT NOT NULL,
+                    `srcPort` INTEGER NOT NULL,
+                    `dstIp` TEXT NOT NULL,
+                    `dstPort` INTEGER NOT NULL,
+                    `protocol` TEXT NOT NULL,
+                    `l7Protocol` TEXT NOT NULL,
+                    `sniOrHost` TEXT,
+                    `bytesSent` INTEGER NOT NULL,
+                    `bytesReceived` INTEGER NOT NULL,
+                    `packetCount` INTEGER NOT NULL,
+                    `hasCleartextRisk` INTEGER NOT NULL,
+                    `lastSeenAt` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_captured_flows_sessionId` ON `captured_flows` (`sessionId`)")
+        }
+    }
+
+    private val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `saved_analyses` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `sourceType` TEXT NOT NULL,
+                    `networkSsid` TEXT NOT NULL,
+                    `notes` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    `totalPackets` INTEGER NOT NULL,
+                    `totalBytes` INTEGER NOT NULL,
+                    `flowCount` INTEGER NOT NULL,
+                    `riskCount` INTEGER NOT NULL,
+                    `protocolBreakdownJson` TEXT NOT NULL,
+                    `topDomainsCsv` TEXT NOT NULL,
+                    `topAppsCsv` TEXT NOT NULL,
+                    `findingsSummaryJson` TEXT NOT NULL,
+                    `pcapFilePath` TEXT,
+                    `reportFilePath` TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): NetLensDatabase =
         Room.databaseBuilder(context, NetLensDatabase::class.java, "netlens.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
@@ -77,6 +146,7 @@ object AppModule {
     @Provides fun provideSpeedTestDao(db: NetLensDatabase): SpeedTestDao = db.speedTestDao()
     @Provides fun provideNetworkEventDao(db: NetLensDatabase): NetworkEventDao = db.networkEventDao()
     @Provides fun provideHealthCheckDao(db: NetLensDatabase): HealthCheckDao = db.healthCheckDao()
+    @Provides fun provideCaptureDao(db: NetLensDatabase): CaptureDao = db.captureDao()
 
     @Provides
     @Singleton

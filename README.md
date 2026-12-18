@@ -3,7 +3,7 @@
 [![Android CI](https://github.com/Adnan-Khadim/NetLens/actions/workflows/android-ci.yml/badge.svg)](https://github.com/Adnan-Khadim/NetLens/actions/workflows/android-ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF.svg)](https://kotlinlang.org/)
-[![Min SDK](https://img.shields.io/badge/Min%20SDK-26%20(Android%208.0%2B)-3DDC84.svg)](https://developer.android.com/about/versions/oreo)
+[![Min SDK](https://img.shields.io/badge/Min%20SDK-29%20(Android%2010%2B)-3DDC84.svg)](https://developer.android.com/about/versions/10)
 
 **NetLens** is a Material Design 3 Android network scanner, topology mapper, Nmap controller, and diagnostics suite built with Kotlin and Jetpack Compose.
 
@@ -14,6 +14,7 @@
 ## Features
 
 - **LAN Discovery & Inventory**: Hybrid subnet sweep, ARP/mDNS/SSDP harvesting, OUI vendor lookup, device classification, and persistent Room inventory.
+- **Live Packet Capture & PCAP Analysis**: Non-root `VpnService` capture (with Smart Pause and optional Root `tcpdump` / Remote SSH), `Flows` / `Packets` / `By App` lenses, plain-English incoming/outgoing traffic & service labeling, TLS 1.3/ALPN/JA3 fingerprinting, DNS/TCP latency tracking, smart diagnostic filters & saved presets, live anomaly insights, packet bookmarking, filtered `.pcap` export, QA summaries, Auto-Stop safety rules, offline PCAP File Viewer, and Saved Analyses reports (`.md`/`.json`).
 - **Port Scanning & Fingerprinting**: Concurrent TCP port scanning, banner grabbing, TLS certificate inspection, and risky-port highlighting.
 - **Interactive Topology Map & Snapshot Diff**: Visual network topology canvas and historical snapshot comparison to track new or changed hosts.
 - **Diagnostics & Tools**: Ping, Traceroute, DNS & WHOIS lookup, WAN Speed Test, Wi-Fi Analyzer, Wake-on-LAN, Subnet Calculator, and optional native Nmap / `iperf3` runner.
@@ -39,9 +40,9 @@
    ```
 2. Open Android Studio -> **File -> Open** -> select the `NetLens` directory.
 3. Let Gradle sync download dependencies automatically (**JDK 17+** required; **Gradle 9.6.0** configured in `gradle/wrapper/gradle-wrapper.properties`).
-4. Connect a physical Android device (Android 8.0–15+) via USB or Wireless Debugging and press **Run**.
+4. Connect a physical Android device (Android 10–15+) via USB or Wireless Debugging and press **Run**.
 
-All core features—hybrid LAN discovery, TCP port scanning, banner/TLS grabbing, WAN Speed Test, Ping, Traceroute, DNS/WHOIS, Wi-Fi Analyzer, Wake-on-LAN, Subnet Calculator, OUI Lookup, Topology Map, Snapshot Diff, and CSV/JSON/PDF export—work **out of the box without any native binaries**.
+All core features—hybrid LAN discovery, live packet capture & PCAP analysis, TCP port scanning, banner/TLS grabbing, WAN Speed Test, Ping, Traceroute, DNS/WHOIS, Wi-Fi Analyzer, Wake-on-LAN, Subnet Calculator, OUI Lookup, Topology Map, Snapshot Diff, Saved Analyses, and CSV/JSON/PDF export—work **out of the box without any native binaries**.
 
 ---
 
